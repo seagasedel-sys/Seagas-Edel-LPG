@@ -52,14 +52,51 @@ const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>'₱'+(Number(n)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const uid=()=>Date.now()+Math.floor(Math.random()*1000);
-const blank=()=>({items:[...DEFAULT_ITEMS],accessories:Object.fromEntries(DEFAULT_ACC.map(x=>[x,{beg:0,sell:0,cost:0}])),suppliers:['RST','Safe','Others'],beg:{},sales:[],refills:[],bwd:[],expenses:[],cons:[],remarks:[],prices:{}});
-let DB=blank();
-
+const blank=()=>({
+  items:[...DEFAULT_ITEMS],
+  accessories:Object.fromEntries(
+    DEFAULT_ACC.map(x=>[x,{beg:0,sell:0,cost:0}])
+  ),
+  suppliers:['RST','Safe','Others'],
+  beg:{},
+  sales:[],
+  refills:[],
+  bwd:[],
+  expenses:[],
+  cons:[],
+  remarks:[],
+  prices:{},
+  transfers:[]
+});
 function initShape(){
- STATIONS.forEach(st=>{DB.beg[st]??={};DB.items.forEach(it=>DB.beg[st][it]??={F:0,E:0});});
- DB.items.forEach(it=>{STATIONS.forEach(st=>DB.beg[st][it]??={F:0,E:0})});
- DB.accessories??={}; DEFAULT_ACC.forEach(a=>DB.accessories[a]??={beg:0,sell:0,cost:0});
- DB.suppliers??=['RST','Safe','Others']; DB.sales??=[];DB.refills??=[];DB.bwd??=[];DB.expenses??=[];DB.cons??=[];DB.remarks??=[];DB.prices??={};
+  STATIONS.forEach(st=>{
+    DB.beg[st]??={};
+    DB.items.forEach(it=>{
+      DB.beg[st][it]??={F:0,E:0};
+    });
+  });
+
+  DB.items.forEach(it=>{
+    STATIONS.forEach(st=>{
+      DB.beg[st][it]??={F:0,E:0};
+    });
+  });
+
+  DB.accessories??={};
+
+  DEFAULT_ACC.forEach(a=>{
+    DB.accessories[a]??={beg:0,sell:0,cost:0};
+  });
+
+  DB.suppliers??=['RST','Safe','Others'];
+  DB.sales??=[];
+  DB.refills??=[];
+  DB.bwd??=[];
+  DB.expenses??=[];
+  DB.cons??=[];
+  DB.remarks??=[];
+  DB.prices??={};
+  DB.transfers??=[];
 }
 function load(){try{const x=localStorage.getItem(KEY);if(x)DB=Object.assign(blank(),JSON.parse(x))}catch(e){alert('Saved data could not be read; starting a fresh database.')}initShape()}
 function save(){localStorage.setItem(KEY,JSON.stringify(DB))}
@@ -72,24 +109,91 @@ function inPeriod(s,type,anchor=today()){
  if(type==='year')return d.getFullYear()===a.getFullYear();
  return true;
 }
-function stock(st,it){
- let r={F:Number(DB.beg[st]?.[it]?.F)||0,E:Number(DB.beg[st]?.[it]?.E)||0,B:0,C:0};
- DB.refills.filter(x=>x.station===st&&x.item===it).forEach(x=>{
-   if(x.cat==='Cylinder with Content')r.F+=x.qty;
-   if(x.cat==='Content Only'){r.F+=x.qty;r.E=Math.max(0,r.E-x.qty)}
-   if(x.cat==='Cylinder Only')r.E+=x.qty;
- });
- DB.sales.filter(x=>x.branch===st&&x.cat==='LPG'&&x.item===it).forEach(x=>{
-   if(x.saleType==='Cylinder with Content')r.F-=x.qty;
-   if(x.saleType==='Content Only'){r.F-=x.qty;r.E+=x.qty}
-   if(x.saleType==='Cylinder Only')r.E-=x.qty;
- });
- DB.bwd.filter(x=>x.station===st&&x.item===it).forEach(x=>{
-   r.B+=x.remQty;r.E-=x.qty;
-   x.returns.forEach(z=>{r.B+=0;r.F+=z.type==='Full'?z.qty:0;r.E+=z.type==='Empty'?z.qty:0});
- });
- DB.cons.filter(x=>x.saved&&x.station===st&&x.item===it).forEach(x=>r.C+=x.qty);
- return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,Math.max(0,v)]));
+ function stock(st,it){
+  let r={
+    F:Number(DB.beg[st]?.[it]?.F)||0,
+    E:Number(DB.beg[st]?.[it]?.E)||0,
+    B:0,
+    C:0
+  };
+
+  // Refills
+  DB.refills
+    .filter(x=>x.station===st&&x.item===it)
+    .forEach(x=>{
+      if(x.cat==='Cylinder with Content'){
+        r.F+=x.qty;
+      }
+
+      if(x.cat==='Content Only'){
+        r.F+=x.qty;
+        r.E=Math.max(0,r.E-x.qty);
+      }
+
+      if(x.cat==='Cylinder Only'){
+        r.E+=x.qty;
+      }
+    });
+
+  // Sales
+  DB.sales
+    .filter(x=>x.branch===st&&x.cat==='LPG'&&x.item===it)
+    .forEach(x=>{
+      if(x.saleType==='Cylinder with Content'){
+        r.F-=x.qty;
+      }
+
+      if(x.saleType==='Content Only'){
+        r.F-=x.qty;
+        r.E+=x.qty;
+      }
+
+      if(x.saleType==='Cylinder Only'){
+        r.E-=x.qty;
+      }
+    });
+
+  // BWD
+  DB.bwd
+    .filter(x=>x.station===st&&x.item===it)
+    .forEach(x=>{
+      r.B+=x.rem;
+      r.E-=x.qty;
+
+      x.returns?.forEach(z=>{
+        if(z.type==='Full') r.F+=z.qty;
+        if(z.type==='Empty') r.E+=z.qty;
+      });
+    });
+
+  // Consignment / consumption
+  DB.cons
+    .filter(x=>x.saved&&x.station===st&&x.item===it)
+    .forEach(x=>{
+      r.C+=x.qty;
+    });
+
+  // Stock transfers
+  DB.transfers
+    .filter(x=>x.item===it)
+    .forEach(x=>{
+      const key=x.type==='Full'?'F':'E';
+
+      if(x.from===st){
+        r[key]-=x.qty;
+      }
+
+      if(x.to===st){
+        r[key]+=x.qty;
+      }
+    });
+
+  return Object.fromEntries(
+    Object.entries(r).map(([k,v])=>[
+      k,
+      Math.max(0,v)
+    ])
+  );
 }
 function accStock(a){return Math.max(0,(DB.accessories[a]?.beg||0)-DB.sales.filter(x=>x.cat==='Accessories'&&x.item===a).reduce((n,x)=>n+x.qty,0))}
 function allStock(st,it){let r=stock(st,it);return r.F+r.E+r.B+r.C}
@@ -115,7 +219,88 @@ function overview(){
  <div class="card"><h2>📈 Sales by Item</h2>${salesBars(s)}</div>
  <div class="card"><h2>⚠️ Low Stock</h2>${lowStock()}</div>`;
 }
-function overviewDate(d){const s=DB.sales.filter(x=>inPeriod(x.date,'month',d)),e=DB.expenses.filter(x=>inPeriod(x.date,'month',d));$('pOverview').querySelector('.kpis').innerHTML=`<div class="kpi"><small>Gross Profit</small><strong>${money(s.reduce((n,x)=>n+x.qty*(x.price-x.cost),0))}</strong></div><div class="kpi blue"><small>Net Profit</small><strong>${money(s.reduce((n,x)=>n+x.qty*(x.price-x.cost),0)-e.reduce((n,x)=>n+x.amount,0))}</strong></div><div class="kpi gray"><small>Expenses</small><strong>${money(e.reduce((n,x)=>n+x.amount,0))}</strong></div><div class="kpi green"><small>Items Sold</small><strong>${s.reduce((n,x)=>n+x.qty,0)}</strong></div>`}
+function overview(){
+  const selected=$('ovd')?.value||today();
+  renderOverview(selected);
+}
+
+function renderOverview(anchor){
+  const s=DB.sales.filter(x=>inPeriod(x.date,'month',anchor));
+  const e=DB.expenses.filter(x=>inPeriod(x.date,'month',anchor));
+
+  const gross=s.reduce(
+    (n,x)=>n+x.qty*x.price,
+    0
+  );
+
+  const cost=s.reduce(
+    (n,x)=>n+x.qty*x.cost,
+    0
+  );
+
+  const ex=e.reduce(
+    (n,x)=>n+x.amount,
+    0
+  );
+
+  const units=s.reduce(
+    (n,x)=>n+x.qty,
+    0
+  );
+
+  $('pOverview').innerHTML=`
+    <div class="card">
+      <label>Dashboard Period</label>
+      <input
+        id="ovd"
+        type="date"
+        value="${anchor}"
+        onchange="overviewDate(this.value)"
+      >
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <small>Gross Profit</small>
+        <strong>${money(gross-cost)}</strong>
+      </div>
+
+      <div class="kpi blue">
+        <small>Net Profit</small>
+        <strong>${money(gross-cost-ex)}</strong>
+      </div>
+
+      <div class="kpi gray">
+        <small>Expenses</small>
+        <strong>${money(ex)}</strong>
+      </div>
+
+      <div class="kpi green">
+        <small>Items Sold</small>
+        <strong>${units}</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📦 Combined Inventory</h2>
+      ${inventoryTable()}
+    </div>
+
+    <div class="card">
+      <h2>📈 Sales by Item</h2>
+      ${salesBars(s)}
+    </div>
+
+    <div class="card">
+      <h2>⚠️ Low Stock</h2>
+      ${lowStock()}
+    </div>
+  `;
+}
+
+function overviewDate(d){
+  renderOverview(d);
+}
 function salesBars(rows){let m={};rows.forEach(x=>m[x.item]=(m[x.item]||0)+x.qty*x.price);let mx=Math.max(1,...Object.values(m));return Object.entries(m).map(([k,v])=>`<div class="row"><b>${esc(k)}</b><span>${money(v)}</span></div><div class="bar"><i style="width:${v/mx*100}%"></i></div>`).join('')||'<div class="empty">No sales this month.</div>'}
 function lowStock(){let a=[];STATIONS.forEach(st=>DB.items.forEach(it=>{let r=stock(st,it);if(r.F+r.E+r.B+r.C<=3)a.push(`${st} · ${it} = ${r.F+r.E+r.B+r.C}`)}));return a.map(x=>`<div class="row"><span>${esc(x)}</span><span class="badge danger">LOW</span></div>`).join('')||'<div class="muted">No low-stock items.</div>'}
 function inventoryTable(){let h='<div class="table"><table><thead><tr><th>Item</th><th>Alabel F</th><th>Alabel E</th><th>Alabel BWD</th><th>Opring F</th><th>Opring E</th><th>Opring BWD</th><th>Total</th></tr></thead><tbody>';DB.items.forEach(it=>{let a=stock('Alabel',it),o=stock('Opringville',it);h+=`<tr><td>${esc(it)}</td><td>${a.F}</td><td>${a.E}</td><td>${a.B}</td><td>${o.F}</td><td>${o.E}</td><td>${o.B}</td><td><b>${allStock('Alabel',it)+allStock('Opringville',it)}</b></td></tr>`});return h+'</tbody></table></div>'}
@@ -133,8 +318,46 @@ function setBeg(st,it,f,v){DB.beg[st][it][f]=Math.max(0,parseInt(v)||0);save();i
 function setAcc(a,f,v){DB.accessories[a][f]=Math.max(0,parseFloat(v)||0);save();inventory()}
 function addItem(){let n=prompt('New cylinder/item type');if(!n||DB.items.includes(n))return;DB.items.push(n);STATIONS.forEach(s=>DB.beg[s][n]={F:0,E:0});save();inventory()}
 function addAccessory(){let n=prompt('New accessory');if(!n||DB.accessories[n])return;DB.accessories[n]={beg:0,sell:0,cost:0};save();inventory()}
-function transfer(){let from=$('tfFrom').value,to=$('tfTo').value,it=$('tfItem').value,cat=$('tfCat').value,q=parseInt($('tfQty').value)||0;if(from===to||q<1)return alert('Choose different stations and a valid quantity.');let r=stock(from,it),key=cat==='Full'?'F':'E';if(r[key]<q)return alert(`Not enough ${cat} at ${from}. Current: ${r[key]}`);DB.beg[from][it][key]-=q;DB.beg[to][it][key]+=q;save();inventory();overview();alert('Transfer completed.')}
+function transfer(){
+  const from=$('tfFrom').value;
+  const to=$('tfTo').value;
+  const it=$('tfItem').value;
+  const type=$('tfCat').value;
+  const q=parseInt($('tfQty').value)||0;
 
+  if(from===to){
+    return alert('Choose different stations.');
+  }
+
+  if(q<1){
+    return alert('Enter a valid quantity.');
+  }
+
+  const r=stock(from,it);
+  const key=type==='Full'?'F':'E';
+
+  if(r[key]<q){
+    return alert(
+      `Not enough ${type} stock at ${from}. Current: ${r[key]}`
+    );
+  }
+
+  DB.transfers.push({
+    id:uid(),
+    date:today(),
+    from,
+    to,
+    item:it,
+    type,
+    qty:q
+  });
+
+  save();
+  inventory();
+  overview();
+
+  alert('Transfer completed.');
+}
 function sales(){
  $('pSales').innerHTML=`<div class="card"><h2>💰 New Sale</h2><div class="grid"><div class="grid g2"><select id="slCat" onchange="saleCat()"><option>LPG</option><option>Accessories</option></select><select id="slBranch"><option>Alabel</option><option>Opringville</option></select></div><select id="slType"><option>Cylinder with Content</option><option>Content Only</option><option>Cylinder Only</option></select><select id="slItem"></select><input id="slDate" type="date" value="${today()}"><input id="slQty" type="number" min="1" placeholder="Quantity"><input id="slPrice" type="number" min="0" step=".01" placeholder="Selling price"><input id="slCost" type="number" min="0" step=".01" placeholder="Cost price"><button class="btn" onclick="saveSale()">Save Sale</button></div></div><div class="card"><h2>📋 Sales Log</h2><div class="grid g2"><input id="slFrom" type="date" value="${today()}"><input id="slTo" type="date" value="${today()}"></div><div id="salesLog"></div></div>`;saleCat()}
 function saleCat(){let c=$('slCat').value;$('slType').style.display=c==='LPG'?'':'none';$('slItem').innerHTML=(c==='LPG'?DB.items:Object.keys(DB.accessories)).map(x=>`<option>${esc(x)}</option>`).join('');renderSalesLog()}
@@ -164,13 +387,152 @@ function delExpense(id){if(confirm('Delete expense?')){DB.expenses=DB.expenses.f
 function reports(){
  $('pReports').innerHTML=`<div class="card"><h2>📊 Reports</h2><div class="grid g2"><input id="rpMonth" type="month" value="${today().slice(0,7)}"><select id="rpType"><option>Monthly</option><option>Yearly</option></select></div><button class="btn blue" onclick="makeReport()">Generate Report</button></div><div id="rpOut"></div>`}
 function makeReport(){let type=$('rpType').value,m=$('rpMonth').value,year=m.slice(0,4),rows=type==='Monthly'?DB.sales.filter(x=>x.date.startsWith(m)):DB.sales.filter(x=>x.date.startsWith(year)),ex=type==='Monthly'?DB.expenses.filter(x=>x.date.startsWith(m)):DB.expenses.filter(x=>x.date.startsWith(year));let salesAmt=rows.reduce((n,x)=>n+x.qty*x.price,0),gp=rows.reduce((n,x)=>n+x.qty*(x.price-x.cost),0),expense=ex.reduce((n,x)=>n+x.amount,0);$('rpOut').innerHTML=`<div class="kpis"><div class="kpi green"><small>Sales</small><strong>${money(salesAmt)}</strong></div><div class="kpi"><small>Gross Profit</small><strong>${money(gp)}</strong></div><div class="kpi gray"><small>Expenses</small><strong>${money(expense)}</strong></div><div class="kpi blue"><small>Net Profit</small><strong>${money(gp-expense)}</strong></div></div><div class="card"><h2>📦 Inventory</h2>${inventoryTable()}</div><div class="card"><button class="btn" onclick="printReport()">🖨 Print Report</button></div>`}
-function printReport(){let w=open('','_blank');w.document.write('<html><head><title>SEAGAS EDEL Report</title>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#050505">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
-</head><body>'+document.getElementById('rpOut').innerHTML+'</body></html>');w.document.close();w.print()}
+function printReport(){
+  const report=document.getElementById('rpOut');
+
+  if(!report){
+    alert('No report available to print.');
+    return;
+  }
+
+  const w=window.open('','_blank');
+
+  if(!w){
+    alert('Please allow pop-ups for this site to print reports.');
+    return;
+  }
+
+  w.document.write(`
+    <!doctype html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport"
+            content="width=device-width,initial-scale=1">
+
+      <title>SEAGAS EDEL Report</title>
+
+      <style>
+        *{
+          box-sizing:border-box;
+        }
+
+        body{
+          margin:0;
+          padding:25px;
+          background:#fff;
+          color:#0f172a;
+          font-family:Arial,system-ui,sans-serif;
+        }
+
+        h2{
+          font-size:18px;
+          margin:5px 0 12px;
+        }
+
+        .kpis{
+          display:grid;
+          grid-template-columns:repeat(4,1fr);
+          gap:10px;
+          margin-bottom:15px;
+        }
+
+        .kpi{
+          border:1px solid #dbe3ec;
+          border-radius:10px;
+          padding:12px;
+        }
+
+        .kpi small{
+          display:block;
+          color:#64748b;
+          text-transform:uppercase;
+          font-size:10px;
+        }
+
+        .kpi strong{
+          display:block;
+          font-size:20px;
+          margin-top:5px;
+        }
+
+        .table{
+          overflow:auto;
+          border:1px solid #dbe3ec;
+          border-radius:10px;
+          margin-bottom:15px;
+        }
+
+        table{
+          width:100%;
+          border-collapse:collapse;
+          font-size:12px;
+        }
+
+        th,
+        td{
+          padding:7px;
+          border-bottom:1px solid #dbe3ec;
+          text-align:center;
+        }
+
+        th{
+          background:#f8fafc;
+          color:#64748b;
+          font-size:10px;
+          text-transform:uppercase;
+        }
+
+        @media(max-width:600px){
+          body{
+            padding:10px;
+          }
+
+          .kpis{
+            grid-template-columns:repeat(2,1fr);
+          }
+        }
+
+        @media print{
+          body{
+            padding:10mm;
+          }
+
+          .kpi{
+            break-inside:avoid;
+          }
+
+          .table{
+            break-inside:auto;
+          }
+
+          tr{
+            break-inside:avoid;
+          }
+        }
+      </style>
+    </head>
+
+    <body>
+
+      <h1>SEAGAS · EDEL</h1>
+      <p>LPG OPERATIONS SYSTEM · V5</p>
+
+      ${report.innerHTML}
+
+    </body>
+    </html>
+  `);
+
+  w.document.close();
+
+  w.onload=()=>{
+    setTimeout(()=>{
+      w.focus();
+      w.print();
+    },300);
+  };
+}
 
 function remarks(){
  $('pRemarks').innerHTML=`<div class="card"><button class="btn" onclick="addRemark()">+ Add Remark</button></div>${DB.remarks.slice().reverse().map(x=>`<div class="card"><input type="date" value="${x.date}" onchange="remarkField(${x.id},'date',this.value)"><input value="${esc(x.subject)}" placeholder="Subject" onchange="remarkField(${x.id},'subject',this.value)"><textarea rows="4" onchange="remarkField(${x.id},'body',this.value)">${esc(x.body)}</textarea><div class="actions"><button class="btn green sm" onclick="save()">Save</button><button class="dangerbtn" onclick="delRemark(${x.id})">Delete</button></div></div>`).join('')||'<div class="card empty">No remarks.</div>'}`}
