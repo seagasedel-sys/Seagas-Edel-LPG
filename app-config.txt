@@ -1,0 +1,7 @@
+SEAGAS · EDEL LPG Operations
+Suggested Android app name: SEAGAS · EDEL LPG Operations
+Package ID: com.edel.seagas.lpg
+Version: 5.0
+Orientation: Portrait
+Start page: index.html
+Mode: Offline/local HTML app

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SEAGAS · EDEL — LPG Operations System V5</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--red:#dc2626;--blue:#1e40af;--green:#166534;--gold:#fbbf24;--line:#dbe3ec}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Arial,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:20;background:#050505;color:#fff;box-shadow:0 2px 12px #0005}
+.brand{display:flex;align-items:center;gap:10px;padding:10px 12px}.mark{width:42px;height:42px;border:3px solid var(--gold);border-radius:50%;display:grid;place-items:center;background:#08245c;font-weight:900;color:var(--gold);font-size:11px}.title{flex:1;text-align:center;font-weight:900;font-size:19px}.sub{display:block;color:var(--gold);font-size:9px;letter-spacing:.14em;margin-top:2px}
+nav{display:flex;overflow:auto;gap:2px;padding:0 6px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{border:0;border-bottom:3px solid transparent;background:transparent;color:#fff;padding:10px 8px;font-size:11px;font-weight:800;white-space:nowrap}nav button.active{color:var(--gold);border-color:var(--gold)}
+main{max-width:900px;margin:auto;padding:16px 12px 40px}.page{display:none;padding-top:2px}.page.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0000000a}.grid{display:grid;gap:8px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+label,.lbl{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-weight:800;color:var(--muted);margin:8px 0 4px}
+input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;background:#fff}textarea{resize:vertical}
+button{cursor:pointer}.btn{border:0;border-radius:9px;padding:10px 13px;background:var(--red);color:#fff;font-weight:800}.btn.blue{background:var(--blue)}.btn.green{background:var(--green)}.btn.gray{background:#e2e8f0;color:var(--ink)}.btn.sm{padding:7px 9px;font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.kpi{color:#fff;border-radius:13px;padding:14px;background:linear-gradient(135deg,#dc2626,#991b1b)}.kpi.blue{background:linear-gradient(135deg,#1e3a8a,#1e40af)}.kpi.green{background:linear-gradient(135deg,#166534,#15803d)}.kpi.gray{background:linear-gradient(135deg,#334155,#475569)}.kpi small{opacity:.8;text-transform:uppercase;letter-spacing:.05em}.kpi strong{display:block;font-size:25px;margin-top:4px}
+h2{font-size:16px;margin:2px 0 12px}h3{font-size:14px;margin:0 0 9px}.muted{color:var(--muted);font-size:12px}.money{font-variant-numeric:tabular-nums}
+.table{overflow:auto;border:1px solid var(--line);border-radius:10px}.table table{width:100%;border-collapse:collapse;font-size:12px;min-width:600px}.table th,.table td{padding:7px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}.table th{background:#f8fafc;color:var(--muted);font-size:10px;text-transform:uppercase}.table th:first-child,.table td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;font-weight:700}
+.badge{display:inline-block;border-radius:99px;padding:3px 7px;font-size:10px;font-weight:800}.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.danger{background:#fee2e2;color:#991b1b}.info{background:#dbeafe;color:#1e40af}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.right{text-align:right}
+.bar{height:12px;border-radius:99px;background:#e2e8f0;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.actions{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}.dangerbtn{background:#fee2e2;color:#991b1b;border:0;border-radius:7px;padding:6px 8px;font-weight:800}.editbtn{background:#dbeafe;color:#1e40af;border:0;border-radius:7px;padding:6px 8px;font-weight:800}
+.empty{text-align:center;color:var(--muted);padding:20px}.hide{display:none!important}
+@media(max-width:600px){.g3{grid-template-columns:1fr}.title{font-size:16px}.kpi strong{font-size:21px}}
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#050505">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="mark">EDEL<br>GAS</div><div class="title">SEAGAS · EDEL<span class="sub">LPG OPERATIONS SYSTEM · V5</span></div><div class="mark">LPG</div></div>
+ <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+
+<script>
+'use strict';
+const STATIONS=['Alabel','Opringville'];
+const DEFAULT_ITEMS=['11kg LPG','22kg LPG','50kg LPG','C₄H₁₀ (Butane)'];
+const DEFAULT_ACC=['Double Burner','Single Burner','LPG Regulator','LPG Hose','Hose Clip','Regulator Gasket'];
+const CATS=['Transportation','Salary','Rent','Utilities','Supplies','Others'];
+const KEY='seagas_edel_v5';
+const PAGES=['Overview','Inventory','Sales','Refill','BWD','Expenses','Reports','Remarks','Tools'];
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+const money=n=>'₱'+(Number(n)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const uid=()=>Date.now()+Math.floor(Math.random()*1000);
+const blank=()=>({items:[...DEFAULT_ITEMS],accessories:Object.fromEntries(DEFAULT_ACC.map(x=>[x,{beg:0,sell:0,cost:0}])),suppliers:['RST','Safe','Others'],beg:{},sales:[],refills:[],bwd:[],expenses:[],cons:[],remarks:[],prices:{}});
+let DB=blank();
+
+function initShape(){
+ STATIONS.forEach(st=>{DB.beg[st]??={};DB.items.forEach(it=>DB.beg[st][it]??={F:0,E:0});});
+ DB.items.forEach(it=>{STATIONS.forEach(st=>DB.beg[st][it]??={F:0,E:0})});
+ DB.accessories??={}; DEFAULT_ACC.forEach(a=>DB.accessories[a]??={beg:0,sell:0,cost:0});
+ DB.suppliers??=['RST','Safe','Others']; DB.sales??=[];DB.refills??=[];DB.bwd??=[];DB.expenses??=[];DB.cons??=[];DB.remarks??=[];DB.prices??={};
+}
+function load(){try{const x=localStorage.getItem(KEY);if(x)DB=Object.assign(blank(),JSON.parse(x))}catch(e){alert('Saved data could not be read; starting a fresh database.')}initShape()}
+function save(){localStorage.setItem(KEY,JSON.stringify(DB))}
+function dateObj(s){return new Date((s||today())+'T00:00:00')}
+function inPeriod(s,type,anchor=today()){
+ const d=dateObj(s),a=dateObj(anchor);
+ if(type==='day')return d.getTime()===a.getTime();
+ if(type==='week'){let start=new Date(a);start.setDate(a.getDate()-a.getDay());return d>=start&&d<=a}
+ if(type==='month')return d.getMonth()===a.getMonth()&&d.getFullYear()===a.getFullYear();
+ if(type==='year')return d.getFullYear()===a.getFullYear();
+ return true;
+}
+function stock(st,it){
+ let r={F:Number(DB.beg[st]?.[it]?.F)||0,E:Number(DB.beg[st]?.[it]?.E)||0,B:0,C:0};
+ DB.refills.filter(x=>x.station===st&&x.item===it).forEach(x=>{
+   if(x.cat==='Cylinder with Content')r.F+=x.qty;
+   if(x.cat==='Content Only'){r.F+=x.qty;r.E=Math.max(0,r.E-x.qty)}
+   if(x.cat==='Cylinder Only')r.E+=x.qty;
+ });
+ DB.sales.filter(x=>x.branch===st&&x.cat==='LPG'&&x.item===it).forEach(x=>{
+   if(x.saleType==='Cylinder with Content')r.F-=x.qty;
+   if(x.saleType==='Content Only'){r.F-=x.qty;r.E+=x.qty}
+   if(x.saleType==='Cylinder Only')r.E-=x.qty;
+ });
+ DB.bwd.filter(x=>x.station===st&&x.item===it).forEach(x=>{
+   r.B+=x.remQty;r.E-=x.qty;
+   x.returns.forEach(z=>{r.B+=0;r.F+=z.type==='Full'?z.qty:0;r.E+=z.type==='Empty'?z.qty:0});
+ });
+ DB.cons.filter(x=>x.saved&&x.station===st&&x.item===it).forEach(x=>r.C+=x.qty);
+ return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,Math.max(0,v)]));
+}
+function accStock(a){return Math.max(0,(DB.accessories[a]?.beg||0)-DB.sales.filter(x=>x.cat==='Accessories'&&x.item===a).reduce((n,x)=>n+x.qty,0))}
+function allStock(st,it){let r=stock(st,it);return r.F+r.E+r.B+r.C}
+
+function nav(){
+ $('nav').innerHTML=PAGES.map((p,i)=>`<button class="${i?'':'active'}" onclick="go('${p}')">${p.toUpperCase()}</button>`).join('');
+}
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='p'+p));document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',PAGES[i]===p));render(p)}
+function shell(){
+ $('app').innerHTML=PAGES.map(p=>`<section id="p${p}" class="page ${p==='Overview'?'active':''}"></section>`).join('');
+}
+function render(p){
+ ({Overview:overview,Inventory:inventory,Sales:sales,Refill:refill,BWD:bwd,Expenses:expenses,Reports:reports,Remarks:remarks,Tools:tools}[p])();
+}
+
+function overview(){
+ const s=DB.sales.filter(x=>inPeriod(x.date,'month')),e=DB.expenses.filter(x=>inPeriod(x.date,'month'));
+ const gross=s.reduce((n,x)=>n+x.qty*x.price,0),cost=s.reduce((n,x)=>n+x.qty*x.cost,0),ex=e.reduce((n,x)=>n+x.amount,0);
+ const units=s.reduce((n,x)=>n+x.qty,0);
+ $('pOverview').innerHTML=`<div class="card"><label>Dashboard Period</label><input id="ovd" type="date" value="${today()}" onchange="overviewDate(this.value)"></div>
+ <div class="kpis"><div class="kpi"><small>Gross Profit</small><strong>${money(gross-cost)}</strong></div><div class="kpi blue"><small>Net Profit</small><strong>${money(gross-cost-ex)}</strong></div><div class="kpi gray"><small>Expenses</small><strong>${money(ex)}</strong></div><div class="kpi green"><small>Items Sold</small><strong>${units}</strong></div></div>
+ <div class="card"><h2>📦 Combined Inventory</h2>${inventoryTable()}</div>
+ <div class="card"><h2>📈 Sales by Item</h2>${salesBars(s)}</div>
+ <div class="card"><h2>⚠️ Low Stock</h2>${lowStock()}</div>`;
+}
+function overviewDate(d){const s=DB.sales.filter(x=>inPeriod(x.date,'month',d)),e=DB.expenses.filter(x=>inPeriod(x.date,'month',d));$('pOverview').querySelector('.kpis').innerHTML=`<div class="kpi"><small>Gross Profit</small><strong>${money(s.reduce((n,x)=>n+x.qty*(x.price-x.cost),0))}</strong></div><div class="kpi blue"><small>Net Profit</small><strong>${money(s.reduce((n,x)=>n+x.qty*(x.price-x.cost),0)-e.reduce((n,x)=>n+x.amount,0))}</strong></div><div class="kpi gray"><small>Expenses</small><strong>${money(e.reduce((n,x)=>n+x.amount,0))}</strong></div><div class="kpi green"><small>Items Sold</small><strong>${s.reduce((n,x)=>n+x.qty,0)}</strong></div>`}
+function salesBars(rows){let m={};rows.forEach(x=>m[x.item]=(m[x.item]||0)+x.qty*x.price);let mx=Math.max(1,...Object.values(m));return Object.entries(m).map(([k,v])=>`<div class="row"><b>${esc(k)}</b><span>${money(v)}</span></div><div class="bar"><i style="width:${v/mx*100}%"></i></div>`).join('')||'<div class="empty">No sales this month.</div>'}
+function lowStock(){let a=[];STATIONS.forEach(st=>DB.items.forEach(it=>{let r=stock(st,it);if(r.F+r.E+r.B+r.C<=3)a.push(`${st} · ${it} = ${r.F+r.E+r.B+r.C}`)}));return a.map(x=>`<div class="row"><span>${esc(x)}</span><span class="badge danger">LOW</span></div>`).join('')||'<div class="muted">No low-stock items.</div>'}
+function inventoryTable(){let h='<div class="table"><table><thead><tr><th>Item</th><th>Alabel F</th><th>Alabel E</th><th>Alabel BWD</th><th>Opring F</th><th>Opring E</th><th>Opring BWD</th><th>Total</th></tr></thead><tbody>';DB.items.forEach(it=>{let a=stock('Alabel',it),o=stock('Opringville',it);h+=`<tr><td>${esc(it)}</td><td>${a.F}</td><td>${a.E}</td><td>${a.B}</td><td>${o.F}</td><td>${o.E}</td><td>${o.B}</td><td><b>${allStock('Alabel',it)+allStock('Opringville',it)}</b></td></tr>`});return h+'</tbody></table></div>'}
+
+function inventory(){
+ const rows=st=>DB.items.map(it=>{let b=DB.beg[st][it],r=stock(st,it);return `<tr><td>${esc(it)}</td><td><input type="number" min="0" value="${b.F}" onchange="setBeg('${st}','${esc(it)}','F',this.value)"></td><td><input type="number" min="0" value="${b.E}" onchange="setBeg('${st}','${esc(it)}','E',this.value)"></td><td>${r.F}</td><td>${r.E}</td><td>${r.B}</td><td>${r.C}</td><td>${r.F+r.E+r.B+r.C}</td></tr>`}).join('');
+ const acc=Object.entries(DB.accessories).map(([a,x])=>`<tr><td>${esc(a)}</td><td><input type="number" min="0" value="${x.beg}" onchange="setAcc('${esc(a)}','beg',this.value)"></td><td>${accStock(a)}</td><td><input type="number" value="${x.sell}" onchange="setAcc('${esc(a)}','sell',this.value)"></td><td><input type="number" value="${x.cost}" onchange="setAcc('${esc(a)}','cost',this.value)"></td></tr>`).join('');
+ $('pInventory').innerHTML=`<div class="card"><h2>🔥 Cylinder Inventory</h2><div class="actions"><button class="btn sm" onclick="addItem()">+ Item</button><button class="btn green sm" onclick="save()">Save Inventory</button></div><h3>ALABEL</h3>${invTable(rows('Alabel'))}<h3>OPRINGVILLE</h3>${invTable(rows('Opringville'))}</div>
+ <div class="card"><h2>📦 Accessories</h2><button class="btn sm" onclick="addAccessory()">+ Accessory</button>${accTable(acc)}</div>
+ <div class="card"><h2>🔄 Stock Transfer</h2><div class="grid g2"><select id="tfFrom"><option>Alabel</option><option>Opringville</option></select><select id="tfTo"><option>Opringville</option><option>Alabel</option></select></div><select id="tfItem">${DB.items.map(x=>`<option>${esc(x)}</option>`).join('')}</select><select id="tfCat"><option>Full</option><option>Empty</option></select><input id="tfQty" type="number" min="1" placeholder="Quantity"><button class="btn blue" onclick="transfer()">Execute Transfer</button></div>`;
+}
+function invTable(body){return `<div class="table"><table><thead><tr><th>Item</th><th>Beg F</th><th>Beg E</th><th>Current F</th><th>Current E</th><th>BWD</th><th>CONS</th><th>Total</th></tr></thead><tbody>${body}</tbody></table></div>`}
+function accTable(body){return `<div class="table"><table><thead><tr><th>Accessory</th><th>Beginning</th><th>Stock</th><th>Sell</th><th>Cost</th></tr></thead><tbody>${body}</tbody></table></div>`}
+function setBeg(st,it,f,v){DB.beg[st][it][f]=Math.max(0,parseInt(v)||0);save();inventory();overview()}
+function setAcc(a,f,v){DB.accessories[a][f]=Math.max(0,parseFloat(v)||0);save();inventory()}
+function addItem(){let n=prompt('New cylinder/item type');if(!n||DB.items.includes(n))return;DB.items.push(n);STATIONS.forEach(s=>DB.beg[s][n]={F:0,E:0});save();inventory()}
+function addAccessory(){let n=prompt('New accessory');if(!n||DB.accessories[n])return;DB.accessories[n]={beg:0,sell:0,cost:0};save();inventory()}
+function transfer(){let from=$('tfFrom').value,to=$('tfTo').value,it=$('tfItem').value,cat=$('tfCat').value,q=parseInt($('tfQty').value)||0;if(from===to||q<1)return alert('Choose different stations and a valid quantity.');let r=stock(from,it),key=cat==='Full'?'F':'E';if(r[key]<q)return alert(`Not enough ${cat} at ${from}. Current: ${r[key]}`);DB.beg[from][it][key]-=q;DB.beg[to][it][key]+=q;save();inventory();overview();alert('Transfer completed.')}
+
+function sales(){
+ $('pSales').innerHTML=`<div class="card"><h2>💰 New Sale</h2><div class="grid"><div class="grid g2"><select id="slCat" onchange="saleCat()"><option>LPG</option><option>Accessories</option></select><select id="slBranch"><option>Alabel</option><option>Opringville</option></select></div><select id="slType"><option>Cylinder with Content</option><option>Content Only</option><option>Cylinder Only</option></select><select id="slItem"></select><input id="slDate" type="date" value="${today()}"><input id="slQty" type="number" min="1" placeholder="Quantity"><input id="slPrice" type="number" min="0" step=".01" placeholder="Selling price"><input id="slCost" type="number" min="0" step=".01" placeholder="Cost price"><button class="btn" onclick="saveSale()">Save Sale</button></div></div><div class="card"><h2>📋 Sales Log</h2><div class="grid g2"><input id="slFrom" type="date" value="${today()}"><input id="slTo" type="date" value="${today()}"></div><div id="salesLog"></div></div>`;saleCat()}
+function saleCat(){let c=$('slCat').value;$('slType').style.display=c==='LPG'?'':'none';$('slItem').innerHTML=(c==='LPG'?DB.items:Object.keys(DB.accessories)).map(x=>`<option>${esc(x)}</option>`).join('');renderSalesLog()}
+function saveSale(){let cat=$('slCat').value,br=$('slBranch').value,type=$('slType').value,it=$('slItem').value,d=$('slDate').value,q=parseInt($('slQty').value)||0,p=parseFloat($('slPrice').value)||0,cost=parseFloat($('slCost').value)||0;if(q<1||p<0)return alert('Enter quantity and price.');if(cat==='LPG'){let r=stock(br,it),need=type==='Cylinder Only'?'E':'F';if(r[need]<q)return alert(`Not enough ${need==='F'?'Full':'Empty'} stock.`)}else if(accStock(it)<q)return alert('Not enough accessory stock.');DB.sales.push({id:uid(),cat,branch:br,saleType:type,item:it,date:d,qty:q,price:p,cost});save();sales();overview();alert('Sale saved.')}
+function renderSalesLog(){let a=$('slFrom')?.value||today(),b=$('slTo')?.value||today(),r=DB.sales.filter(x=>x.date>=a&&x.date<=b).slice().reverse();let gross=r.reduce((n,x)=>n+x.qty*x.price,0),gp=r.reduce((n,x)=>n+x.qty*(x.price-x.cost),0);$('salesLog').innerHTML=`<div class="row"><b>Gross Sales</b><b>${money(gross)}</b></div><div class="row"><b>Gross Profit</b><b>${money(gp)}</b></div><div class="table"><table><thead><tr><th>Date</th><th>Branch</th><th>Type</th><th>Item</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead><tbody>${r.map(x=>`<tr><td>${x.date}</td><td>${x.branch}</td><td>${x.saleType}</td><td>${esc(x.item)}</td><td>${x.qty}</td><td>${money(x.qty*x.price)}</td><td><button class="dangerbtn" onclick="delSale(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="7">No sales.</td></tr>'}</tbody></table></div>`}
+function delSale(id){if(!confirm('Delete this sale?'))return;DB.sales=DB.sales.filter(x=>x.id!==id);save();sales();overview()}
+
+function refill(){
+ $('pRefill').innerHTML=`<div class="card"><h2>🔄 Refill Entry</h2><div class="grid"><div class="grid g2"><select id="rfStation"><option>Alabel</option><option>Opringville</option></select><select id="rfSupplier">${DB.suppliers.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><select id="rfItem">${DB.items.map(x=>`<option>${esc(x)}</option>`).join('')}</select><select id="rfCat"><option>Cylinder with Content</option><option>Content Only</option><option>Cylinder Only</option></select><input id="rfDate" type="date" value="${today()}"><input id="rfQty" type="number" min="1" placeholder="Quantity"><input id="rfPrice" type="number" min="0" step=".01" placeholder="Price / Unit"><button class="btn green" onclick="saveRefill()">Save Refill</button></div></div><div class="card"><h2>📊 Refill History</h2>${refillTable()}</div>`}
+function saveRefill(){let st=$('rfStation').value,su=$('rfSupplier').value,it=$('rfItem').value,cat=$('rfCat').value,d=$('rfDate').value,q=parseInt($('rfQty').value)||0,p=parseFloat($('rfPrice').value)||0;if(q<1||p<0)return alert('Enter quantity and price.');let r=stock(st,it);if(cat==='Content Only'&&r.E<q)return alert('Not enough empty cylinders for content refill.');DB.refills.push({id:uid(),station:st,supplier:su,item:it,cat,date:d,qty:q,price:p,total:q*p});save();refill();overview();alert('Refill saved.')}
+function refillTable(){let r=DB.refills.slice().reverse();return `<div class="table"><table><thead><tr><th>Date</th><th>Station</th><th>Supplier</th><th>Item</th><th>Category</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead><tbody>${r.map(x=>`<tr><td>${x.date}</td><td>${x.station}</td><td>${esc(x.supplier)}</td><td>${esc(x.item)}</td><td>${x.cat}</td><td>${x.qty}</td><td>${money(x.total)}</td><td><button class="dangerbtn" onclick="delRefill(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="8">No refills.</td></tr>'}</tbody></table></div>`}
+function delRefill(id){if(confirm('Delete refill?')){DB.refills=DB.refills.filter(x=>x.id!==id);save();refill();overview()}}
+
+function bwd(){
+ $('pBWD').innerHTML=`<div class="card"><h2>📤 New BWD Issuance</h2><div class="grid"><input id="bwName" placeholder="Borrower name"><select id="bwStation"><option>Alabel</option><option>Opringville</option></select><select id="bwItem">${DB.items.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input id="bwDate" type="date" value="${today()}"><input id="bwQty" type="number" min="1" placeholder="Quantity"><button class="btn" onclick="saveBWD()">Save BWD</button></div></div><div class="card"><h2>📥 Return</h2><select id="rtId"><option value="">Select active BWD...</option>${DB.bwd.filter(x=>x.rem>0).map(x=>`<option value="${x.id}">${esc(x.name)} · ${x.item} · ${x.rem} · ${x.station}</option>`).join('')}</select><select id="rtType"><option>Full</option><option>Empty</option></select><input id="rtQty" type="number" min="1" placeholder="Return quantity"><input id="rtDate" type="date" value="${today()}"><button class="btn green" onclick="returnBWD()">Save Return</button></div><div class="card"><h2>📋 BWD Records</h2>${bwdTable()}</div>`}
+function saveBWD(){let n=$('bwName').value.trim(),st=$('bwStation').value,it=$('bwItem').value,d=$('bwDate').value,q=parseInt($('bwQty').value)||0;if(!n||q<1)return alert('Enter borrower and quantity.');if(stock(st,it).E<q)return alert('Not enough empty cylinders.');DB.bwd.push({id:uid(),name:n,station:st,item:it,date:d,qty:q,rem:q,returns:[]});save();bwd();overview();alert('BWD saved.')}
+function returnBWD(){let id=parseInt($('rtId').value),q=parseInt($('rtQty').value)||0,t=$('rtType').value,d=$('rtDate').value,b=DB.bwd.find(x=>x.id===id);if(!b||q<1)return alert('Select a BWD and quantity.');if(q>b.rem)return alert('Return exceeds remaining BWD.');b.returns.push({qty:q,type:t,date:d});b.rem-=q;save();bwd();overview();alert('Return saved.')}
+function bwdTable(){return `<div class="table"><table><thead><tr><th>Borrower</th><th>Station</th><th>Item</th><th>Date</th><th>Issued</th><th>Remaining</th><th>Status</th><th>Action</th></tr></thead><tbody>${DB.bwd.slice().reverse().map(x=>`<tr><td>${esc(x.name)}</td><td>${x.station}</td><td>${esc(x.item)}</td><td>${x.date}</td><td>${x.qty}</td><td>${x.rem}</td><td><span class="badge ${x.rem?'warn':'ok'}">${x.rem?'BORROWED':'RETURNED'}</span></td><td><button class="dangerbtn" onclick="delBWD(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="8">No BWD.</td></tr>'}</tbody></table></div>`}
+function delBWD(id){if(confirm('Delete BWD record?')){DB.bwd=DB.bwd.filter(x=>x.id!==id);save();bwd();overview()}}
+
+function expenses(){
+ $('pExpenses').innerHTML=`<div class="card"><h2>💸 New Expense</h2><div class="grid"><input id="exDate" type="date" value="${today()}"><select id="exCat">${CATS.map(x=>`<option>${x}</option>`).join('')}</select><input id="exDesc" placeholder="Description"><input id="exAmt" type="number" min="0" step=".01" placeholder="Amount"><button class="btn" onclick="saveExpense()">Save Expense</button></div></div><div class="card"><h2>Expense Log</h2>${expenseTable()}</div>`}
+function saveExpense(){let d=$('exDate').value,c=$('exCat').value,desc=$('exDesc').value,a=parseFloat($('exAmt').value)||0;if(a<=0)return alert('Enter amount.');DB.expenses.push({id:uid(),date:d,cat:c,desc,amount:a});save();expenses();overview();alert('Expense saved.')}
+function expenseTable(){let r=DB.expenses.slice().reverse();return `<div class="table"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Action</th></tr></thead><tbody>${r.map(x=>`<tr><td>${x.date}</td><td>${x.cat}</td><td>${esc(x.desc)}</td><td>${money(x.amount)}</td><td><button class="dangerbtn" onclick="delExpense(${x.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="5">No expenses.</td></tr>'}</tbody></table></div>`}
+function delExpense(id){if(confirm('Delete expense?')){DB.expenses=DB.expenses.filter(x=>x.id!==id);save();expenses();overview()}}
+
+function reports(){
+ $('pReports').innerHTML=`<div class="card"><h2>📊 Reports</h2><div class="grid g2"><input id="rpMonth" type="month" value="${today().slice(0,7)}"><select id="rpType"><option>Monthly</option><option>Yearly</option></select></div><button class="btn blue" onclick="makeReport()">Generate Report</button></div><div id="rpOut"></div>`}
+function makeReport(){let type=$('rpType').value,m=$('rpMonth').value,year=m.slice(0,4),rows=type==='Monthly'?DB.sales.filter(x=>x.date.startsWith(m)):DB.sales.filter(x=>x.date.startsWith(year)),ex=type==='Monthly'?DB.expenses.filter(x=>x.date.startsWith(m)):DB.expenses.filter(x=>x.date.startsWith(year));let salesAmt=rows.reduce((n,x)=>n+x.qty*x.price,0),gp=rows.reduce((n,x)=>n+x.qty*(x.price-x.cost),0),expense=ex.reduce((n,x)=>n+x.amount,0);$('rpOut').innerHTML=`<div class="kpis"><div class="kpi green"><small>Sales</small><strong>${money(salesAmt)}</strong></div><div class="kpi"><small>Gross Profit</small><strong>${money(gp)}</strong></div><div class="kpi gray"><small>Expenses</small><strong>${money(expense)}</strong></div><div class="kpi blue"><small>Net Profit</small><strong>${money(gp-expense)}</strong></div></div><div class="card"><h2>📦 Inventory</h2>${inventoryTable()}</div><div class="card"><button class="btn" onclick="printReport()">🖨 Print Report</button></div>`}
+function printReport(){let w=open('','_blank');w.document.write('<html><head><title>SEAGAS EDEL Report</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#050505">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+</head><body>'+document.getElementById('rpOut').innerHTML+'</body></html>');w.document.close();w.print()}
+
+function remarks(){
+ $('pRemarks').innerHTML=`<div class="card"><button class="btn" onclick="addRemark()">+ Add Remark</button></div>${DB.remarks.slice().reverse().map(x=>`<div class="card"><input type="date" value="${x.date}" onchange="remarkField(${x.id},'date',this.value)"><input value="${esc(x.subject)}" placeholder="Subject" onchange="remarkField(${x.id},'subject',this.value)"><textarea rows="4" onchange="remarkField(${x.id},'body',this.value)">${esc(x.body)}</textarea><div class="actions"><button class="btn green sm" onclick="save()">Save</button><button class="dangerbtn" onclick="delRemark(${x.id})">Delete</button></div></div>`).join('')||'<div class="card empty">No remarks.</div>'}`}
+function addRemark(){DB.remarks.push({id:uid(),date:today(),subject:'',body:''});save();remarks()}
+function remarkField(id,f,v){let x=DB.remarks.find(x=>x.id===id);if(x)x[f]=v;save()}
+function delRemark(id){if(confirm('Delete remark?')){DB.remarks=DB.remarks.filter(x=>x.id!==id);save();remarks()}}
+
+function tools(){
+ $('pTools').innerHTML=`<div class="card"><h2>🛠 System Tools</h2><p class="muted">Your data is stored locally in this browser/device.</p><div class="grid"><button class="btn blue" onclick="backup()">⬇ Export Full Backup JSON</button><label class="btn gray" style="text-align:center;cursor:pointer">⬆ Restore Backup JSON<input id="restore" type="file" accept=".json" class="hide" onchange="restore(this)"></label><button class="btn green" onclick="exportCSV()">⬇ Export Sales CSV</button><button class="btn gray" onclick="window.print()">🖨 Print Current Page</button><button class="btn" onclick="factoryReset()">⚠ Reset Database</button></div></div>
+ <div class="card"><h2>📌 Data Summary</h2><div class="row"><span>Items</span><b>${DB.items.length}</b></div><div class="row"><span>Sales</span><b>${DB.sales.length}</b></div><div class="row"><span>Refills</span><b>${DB.refills.length}</b></div><div class="row"><span>BWD</span><b>${DB.bwd.length}</b></div><div class="row"><span>Expenses</span><b>${DB.expenses.length}</b></div></div>`}
+function backup(){let blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SEAGAS_EDEL_Backup_'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+function restore(inp){let f=inp.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{DB=JSON.parse(r.result);initShape();save();alert('Backup restored.');go('Overview')}catch(e){alert('Invalid backup file.')}};r.readAsText(f)}
+function exportCSV(){let lines=[['Date','Branch','Category','Type','Item','Qty','Price','Cost','Total'].join(',')];DB.sales.forEach(x=>lines.push([x.date,x.branch,x.cat,x.saleType,x.item,x.qty,x.price,x.cost,x.qty*x.price].map(v=>`"${String(v).replaceAll('"','""')}"`).join(',')));let b=new Blob([lines.join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='SEAGAS_EDEL_Sales_'+today()+'.csv';a.click()}
+function factoryReset(){if(!confirm('This permanently clears local SEAGAS EDEL data. Continue?'))return;DB=blank();initShape();save();go('Overview')}
+
+load();shell();nav();render('Overview');
+</script>
+</body>
+</html>
